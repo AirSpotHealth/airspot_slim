@@ -507,7 +507,12 @@ static void frame_received_handler(const uint8_t *frame, uint16_t len)
       2, (uint8_t)((uint16_t)rc >> 8), (uint8_t)rc, 0};
     set_frame_checksum(response, sizeof(response));
     send_frame(response, sizeof(response));
-    if (!rc) { k_msleep(100); sys_reboot(SYS_REBOOT_COLD); }
+    if (!rc) {
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+      diagnostics_reboot_event(DIAG_REBOOT_INTENT, 5);
+#endif
+      k_msleep(100); sys_reboot(SYS_REBOOT_COLD);
+    }
     break;
   }
 
@@ -740,6 +745,9 @@ static void frame_received_handler(const uint8_t *frame, uint16_t len)
 
   case CMD_RESET_DEVICE:
 
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+    diagnostics_reboot_event(DIAG_REBOOT_INTENT, 6);
+#endif
     LOG_INF("Reset device command received");
     history_events_flush();
     k_sleep(K_MSEC(100));

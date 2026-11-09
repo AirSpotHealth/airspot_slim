@@ -59,8 +59,11 @@ static const struct bt_data sd[] = {
     BT_DATA_BYTES(BT_DATA_UUID128_ALL, SMP_SERVICE_UUID),
 };
 
+#include <services/diagnostics.h>
+
 /* BLE connection callbacks */
 static void connected(struct bt_conn *conn, uint8_t err) {
+  diagnostics_trace(DIAG_BLE_LINK, err ? (0x20000U | err) : 0x10000U);
   if (err) {
     LOG_ERR("Connection failed (err %u)", err);
     return;
@@ -86,6 +89,7 @@ static void connected(struct bt_conn *conn, uint8_t err) {
 }
 
 static void disconnected(struct bt_conn *conn, uint8_t reason) {
+  diagnostics_trace(DIAG_BLE_LINK, reason);
   LOG_INF("BLE Disconnected (reason %u)", reason);
 
   if (current_conn) {

@@ -5,6 +5,7 @@
 #include <services/battery_monitor.h>
 #include <services/ble_service.h>
 #include <services/protocol.h>
+#include <services/diagnostics.h>
 
 bool battery_monitor_poll(void)
 {
@@ -32,6 +33,8 @@ bool battery_monitor_poll(void)
    * seconds old, so polling here does not mean an ADC conversion every second. */
   next_check = now + (rc ? 5000 : 1000);
   if (report) {
+    diagnostics_trace(DIAG_BATTERY_CONTEXT, (rc ? 0U : mv) |
+        ((uint32_t)charging << 16) | (rc ? (1U << 17) : 0U));
     next_report = now + (rc ? 5000 : 60000);
     if (!rc) ble_service_update_battery_level(battery_get_percentage());
     if (ready && protocol_send_battery_level() != 0) {

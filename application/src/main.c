@@ -11,6 +11,9 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/hwinfo.h>
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+#include <helpers/nrfx_reset_reason.h>
+#endif
 #include <zephyr/drivers/watchdog.h>
 #include <services/ota_service.h>
 #include <services/health_service.h>
@@ -201,6 +204,9 @@ static void enter_low_battery_lockout(bool teardown) {
   bool led_charging = false;
   bool led_first = true;
   int64_t recovery_since = -1;
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+  int64_t next_diagnostic = 0;
+#endif
 
   while (1) {
     ota_service_poll();
@@ -209,6 +215,13 @@ static void enter_low_battery_lockout(bool teardown) {
     (void)battery_read_voltage_mv();
     uint16_t mv = 0;
     bool voltage_ok = battery_get_ota_voltage(&mv) == 0;
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+    if (led_first || charging != led_charging || k_uptime_get() >= next_diagnostic) {
+      diagnostics_trace(DIAG_BATTERY_CONTEXT, (voltage_ok ? mv : 0U) |
+          ((uint32_t)charging << 16) | (voltage_ok ? 0U : (1U << 17)) | (1U << 19));
+      next_diagnostic = k_uptime_get() + 60000;
+    }
+#endif
 
     /* Update the LED only when the charge state flips, so we don't restart the
      * pattern every poll. On charger: slow red flash. Off charger: a brief red
@@ -230,6 +243,9 @@ static void enter_low_battery_lockout(bool teardown) {
       LOG_INF("Battery recovered (%d mV) — cold reboot for clean start", mv);
       led_indicator_show_color(LED_COLOR_GREEN, 500);
       k_msleep(600);
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+      diagnostics_reboot_event(DIAG_REBOOT_INTENT, 1);
+#endif
       sys_reboot(SYS_REBOOT_COLD); /* does not return */
     }
 
@@ -395,6 +411,9 @@ static void button_event_handler(button_event_t event) {
    * Runs on the button queue and never acquires a sensor/calibration mutex. */
   if (event == BUTTON_EVENT_RECOVERY_CONFIRMED) {
     LOG_WRN("Emergency hold confirmed on release: rebooting, settings preserved");
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+    diagnostics_reboot_event(DIAG_REBOOT_INTENT, 2);
+#endif
     sys_reboot(SYS_REBOOT_COLD);
     return;
   }
@@ -443,6 +462,9 @@ static void button_event_handler(button_event_t event) {
       tap_count = 0;
       led_indicator_show_color(LED_COLOR_WHITE, 300);
       k_msleep(300);
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+      diagnostics_reboot_event(DIAG_REBOOT_INTENT, 3);
+#endif
       sys_reboot(SYS_REBOOT_COLD);
       return;
     }
@@ -717,6 +739,9 @@ static void enter_soft_off(void) {
   }
 
   LOG_INF("Power ON — cold reboot for clean start");
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+  diagnostics_reboot_event(DIAG_REBOOT_INTENT, 4);
+#endif
   sys_reboot(SYS_REBOOT_COLD); /* does not return */
 }
 
@@ -772,6 +797,8 @@ static void boot_wait_for_console(void) {
 
 /* First failing subsystem + errno are retained; later failures stay in RTT. */
 static bool startup_check(uint16_t subsystem, int rc) {
+  diagnostics_trace(DIAG_BOOT_STAGE, ((uint32_t)subsystem << 16) |
+      ((uint32_t)(rc < 0 ? -rc : rc) & 0xffff));
   if (rc) diagnostics_record(DIAG_STARTUP_FAILED,
       ((uint32_t)subsystem << 16) | ((uint32_t)(rc < 0 ? -rc : rc) & 0xffff));
   return rc == 0;
@@ -783,13 +810,21 @@ int main(void) {
   /* Sensor failures remain visible, but verified runtime recovery may satisfy
    * OTA sensor checks. Failures in other startup services remain blocking. */
   bool sensor_startup_healthy = true;
+  uint32_t initial_reset_cause = 0;
+  hwinfo_get_reset_cause(&initial_reset_cause);
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+  diagnostics_trace_boot(initial_reset_cause, nrfx_reset_reason_get());
+#endif
   ota_service_init();
   ret = watchdog_init();
   startup_healthy &= startup_check(1, ret);
   if (ret) LOG_ERR("Watchdog unavailable: %d; trial confirmation disabled", ret);
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+  /* The settings subsystem serializes initialization/load/save internally.
+   * Start before the battery gate so lockout/recovery also has durable logs. */
+  diagnostics_init(initial_reset_cause);
+#endif
   uint32_t wake_hold_start = k_uptime_get_32();
-  uint32_t initial_reset_cause = 0;
-  hwinfo_get_reset_cause(&initial_reset_cause);
   history_events_boot(initial_reset_cause);
   bool waking_from_off = IS_ENABLED(CONFIG_AIRSPOT_POWER_OFF_ENABLED) &&
                         (initial_reset_cause & RESET_LOW_POWER_WAKE) &&
@@ -813,10 +848,8 @@ int main(void) {
   LOG_INF("AirSpot Slim Firmware v%s", AIRSPOT_FIRMWARE_VERSION_STRING);
   LOG_INF("========================================");
 
-  /* Log why we just booted. A BROWNOUT here points at a power-rail sag (e.g.
-   * Qi-charger inrush or the white charging LED current spike); WATCHDOG points
-   * at a stall; POR/PIN are normal power-on/reset. Cleared so each boot is
-   * fresh. */
+  /* Save reset flags before clearing. The Nordic backend does not identify
+   * brownout separately; zero/unspecified must not be labelled as brownout. */
   {
     uint32_t reset_cause = 0;
     if (hwinfo_get_reset_cause(&reset_cause) == 0) {
@@ -916,6 +949,13 @@ int main(void) {
     /* Two reads to let the EMA filter settle after a cold boot. */
     (void)battery_read_voltage_mv();
     int32_t boot_mv = battery_read_voltage_mv();
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+    uint16_t diagnostic_mv = 0;
+    int diagnostic_rc = battery_get_ota_voltage(&diagnostic_mv);
+    diagnostics_trace(DIAG_BATTERY_CONTEXT, (diagnostic_rc ? 0U : diagnostic_mv) |
+        ((uint32_t)qi_charger_is_charging() << 16) |
+        (diagnostic_rc ? (1U << 17) : 0U) | (1U << 18));
+#endif
     LOG_INF("Boot battery: %d mV (lockout <%d, recover >=%d)", boot_mv,
             BATTERY_LOCKOUT_MV, BATTERY_RECOVER_MV);
     if (boot_mv > 0 && boot_mv < BATTERY_LOCKOUT_MV) {
@@ -940,7 +980,9 @@ int main(void) {
             user_settings_get_co2_correction());
   }
 
+#ifndef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
   diagnostics_init(initial_reset_cause);
+#endif
 
   /* Initialize Factory Test Service */
   factory_test_init();
@@ -1095,6 +1137,7 @@ int main(void) {
    */
 
   health_start();
+  diagnostics_trace(DIAG_BOOT_STAGE, 0xffff0000U | ((startup_healthy && sensor_startup_healthy) ? 0U : 1U));
   ota_service_startup_complete(startup_healthy);
   sensor_manager_start_recovery();
 

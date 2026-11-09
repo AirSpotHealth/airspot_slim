@@ -11,6 +11,12 @@ class PowerReportingTests(unittest.TestCase):
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
+#define CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS 1
+#include <services/diagnostics.h>
+static uint32_t diagnostic_detail;
+void diagnostics_trace(enum diagnostic_event e, uint32_t d) {
+ assert(e==DIAG_BATTERY_CONTEXT);diagnostic_detail=d;
+}
 #define BATTERY_LOCKOUT_MV 3300
 static int64_t now;
 static bool charging, ready;
@@ -30,6 +36,7 @@ int main(void) {
  assert(!battery_monitor_poll() && reads==1 && sends==0);
  now=100;ready=true;assert(!battery_monitor_poll() && sends==1);
  now=200;charging=true;assert(!battery_monitor_poll() && sends==2);
+ assert(diagnostic_detail==(3900U | (1U<<16)));
  now=300;charging=false;assert(!battery_monitor_poll() && sends==3);
  now=400;assert(!battery_monitor_poll() && sends==3);
  /* A dip between minute reports must still trigger protection. */
@@ -47,6 +54,7 @@ int main(void) {
  charging=true;now++;assert(!battery_monitor_poll());
  charging=false;adc_error=-1;voltage=0;now++;
  int previous=bas;assert(!battery_monitor_poll() && bas==previous);
+ assert(diagnostic_detail==(1U<<17));
  adc_error=0;voltage=3200;now+=5000;assert(battery_monitor_poll());
 }
 ''')
