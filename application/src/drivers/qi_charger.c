@@ -13,6 +13,11 @@
 #include <zephyr/logging/log.h>
 
 #include <drivers/qi_charger.h>
+#include <services/diagnostics.h>
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+#include <zephyr/sys/atomic.h>
+static atomic_t qi_edges;
+#endif
 
 LOG_MODULE_REGISTER(qi_charger, CONFIG_AIRSPOT_LOG_LEVEL);
 
@@ -76,6 +81,16 @@ static void run_debounce(void)
   }
 
   bool charging = votes >= 2;
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+  /* Raw edge count includes glitches rejected by debounce. No extra ADC reads. */
+  uint32_t edges = (uint32_t)atomic_set(&qi_edges, 0);
+  if (edges) diagnostics_trace(DIAG_QI_ACTIVITY,
+      (MIN(edges, 0x00ffffffU) << 8) | ((uint32_t)votes << 1) | charging);
+  static bool first_sample = true;
+  if (first_sample || charging != stable_charging)
+    diagnostics_trace(DIAG_QI_STATE, (first_sample ? 2U : 0U) | charging);
+  first_sample = false;
+#endif
   if (charging == stable_charging) {
     return;
   }
@@ -103,6 +118,9 @@ static void qi_charger_gpio_handler(const struct device *dev,
   ARG_UNUSED(cb);
   ARG_UNUSED(pins);
 
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+  atomic_inc(&qi_edges);
+#endif
   k_work_schedule(&debounce_work, K_MSEC(QI_GPIO_DEBOUNCE_MS));
 }
 

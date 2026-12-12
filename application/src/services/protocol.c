@@ -19,6 +19,7 @@
 
 #include <drivers/battery.h>
 #include <drivers/qi_charger.h>
+#include <drivers/npm_status.h>
 #include <services/device_identity.h>
 #include <math.h>
 #include <drivers/led_driver.h>
@@ -507,7 +508,12 @@ static void frame_received_handler(const uint8_t *frame, uint16_t len)
       2, (uint8_t)((uint16_t)rc >> 8), (uint8_t)rc, 0};
     set_frame_checksum(response, sizeof(response));
     send_frame(response, sizeof(response));
-    if (!rc) { k_msleep(100); sys_reboot(SYS_REBOOT_COLD); }
+    if (!rc) {
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+      diagnostics_reboot_event(DIAG_REBOOT_INTENT, 5);
+#endif
+      k_msleep(100); sys_reboot(SYS_REBOOT_COLD);
+    }
     break;
   }
 
@@ -740,6 +746,9 @@ static void frame_received_handler(const uint8_t *frame, uint16_t len)
 
   case CMD_RESET_DEVICE:
 
+#ifdef CONFIG_AIRSPOT_CHARGING_DIAGNOSTICS
+    diagnostics_reboot_event(DIAG_REBOOT_INTENT, 6);
+#endif
     LOG_INF("Reset device command received");
     history_events_flush();
     k_sleep(K_MSEC(100));
@@ -1122,11 +1131,14 @@ static int send_power_state(uint8_t cmd)
   uint16_t mv;
   bool valid = battery_get_ota_voltage(&mv) == 0;
   /* Preserve legacy length=1 for 0x20. 0xff means battery unavailable,
-   * never a fabricated 0% reading. Charger state is independent of CO2. */
-  uint8_t frame[7] = {CMD_FIRST_BYTE, CMD_SECOND_BYTE, cmd,
-      cmd == CMD_GET_BATTERY_LEVEL ? 1 : 2,
+   * never a fabricated 0% reading. Charger state is independent of CO2.
+   * Byte 5 = Qi receiver output on ("on charger"), kept for older apps.
+   * Byte 6 = nPM1100 status (NPM_STATUS_*): bit7 valid, bit0 battery
+   * charging, bit1 charger fault. Older apps ignore it. */
+  uint8_t frame[8] = {CMD_FIRST_BYTE, CMD_SECOND_BYTE, cmd,
+      cmd == CMD_GET_BATTERY_LEVEL ? 1 : 3,
       valid ? (cmd == CMD_LOW_BATTERY_LOCKOUT ? 1 : battery_get_percentage()) : 0xff,
-      qi_charger_is_charging() ? 1 : 0, 0};
+      qi_charger_is_charging() ? 1 : 0, npm_status_get(), 0};
   set_frame_checksum(frame, sizeof(frame));
   uint32_t session = k_current_get() == &protocol_thread_data ? command_generation : 0;
   return airspot_nus_send_session(frame, sizeof(frame), session);

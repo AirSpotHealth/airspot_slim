@@ -1,0 +1,30 @@
+{
+  "soc": "nrf54l15",
+  "layout": "mcuboot-internal-v1",
+  "version": [
+    1,
+    0,
+    0,
+    0
+  ],
+  "public_key_sha256": "d0611f49c7136eb88621d6212b6f1ba445b0997895b472c2eec15fd5ca5a3b25",
+  "image_hash": "ff2d30018daca20d6d04a667de3063e4390b5e6788edf5b942fbbae5f28c3f77",
+  "sha256": {
+    "application/zephyr/airspot_slim.bin": "2a615f480f20e87aa511e6d8e52fcb164d7bcf8a47f141cd39f92be19637954e",
+    "application/zephyr/airspot_slim.hex": "a5a74378ab13cb7a7fcaf6f3c8d1d1ad8177fa91319e52bb3b9574487fdf1a01",
+    "application/zephyr/airspot_slim.elf": "ec11c17f832d5143e9b950e61e8c7f481ebac691e7ae337b745b1fce52b8539e",
+    "application/zephyr/.config": "e8703c81a545dafbf7b9d490bb89781bae44f57b9c7512b665c5905c9bc7d766",
+    "application/zephyr/zephyr.dts": "1545fa02d05214d0f0af7cd3713abbbb6105c6e8beabfd83cb5d39a10e9757a5",
+    "application/zephyr/runners.yaml": "00ba3f529ede7a9d99009355e0a199aca6ddfc04573388b2d681777215008ff4",
+    "mcuboot/zephyr/autogen-pubkey.c": "86eb1007396fb4ca000cc8ab389fdc8ccba4242d6285e75cb3901d17beb50fc0",
+    "mcuboot/zephyr/zephyr.bin": "c60d2a926e441db68d04f77d60be7d419069c851408efd5a8d40c7906136aead",
+    "mcuboot/zephyr/zephyr.hex": "aa55fbfd06a8c8bff6f7f71e407ab0209815f3a64d019ccdbe70bf60ade40f65",
+    "mcuboot/zephyr/zephyr.elf": "d4b339602ec7be89f25f2921b2e12a4cd07a8887800decfb4d56e7a2afc0d16c",
+    "mcuboot/zephyr/.config": "27a8cb6707d9c06c1a213fa6f8f93549bb4c40190bbee4468164545b4f399550",
+    "mcuboot/zephyr/zephyr.dts": "3ad084bd6b882e905480b558933f3fa341ab0a1a64eac4d033e9358e25527be6",
+    "mcuboot/zephyr/runners.yaml": "b7facd6b1ae4080b760bc4752527d4acd28e463f139cce50f16afd0a1674fd45",
+    "application/zephyr/airspot_slim.signed.bin": "43148a16e1ba7b5bd8cbb359fe3f75cebab011801d102998eb0e55ccbcc3e5b0",
+    "application/zephyr/airspot_slim.signed.hex": "8130169ff2520e8b921a710c8e42fa94c8255dcd7cc8f181cbd4dd3992c87dbf",
+    "airspot_slim_dfu.zip": "9e763aeafa064fe3b241ce7f9d4d5671a88d31d93df8ca759c199f7313665c6a"
+  }
+}

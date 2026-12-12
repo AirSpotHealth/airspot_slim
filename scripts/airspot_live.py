@@ -40,9 +40,13 @@ def decode(packet):
     if cmd == 8 and len(b) >= 25 and b[3] == len(b) - 5:
         return {"kind": "metadata", "mode": MODES.get(b[6], f"Unknown ({b[6]})"),
                 "asc": "ON" if b[12] else "OFF"}
-    if cmd == 0x20 and len(b) == 7:
-        return {"kind": "metadata", "battery": None if b[4] == 255 else b[4],
+    if cmd == 0x20 and len(b) in (7, 8):
+        meta = {"kind": "metadata", "battery": None if b[4] == 255 else b[4],
                 "charging": bool(b[5])}
+        if len(b) == 8 and b[6] & 0x80:  # nPM1100 status byte (fw >= 0.22.11)
+            meta["npm_charging"] = bool(b[6] & 1)
+            meta["npm_fault"] = bool(b[6] & 2)
+        return meta
     if cmd == 0x38 and len(b) == 12 and b[4] == 1:
         return {"kind": "metadata", "asc": {0: "Host/OFF", 1: "OFF", 2: "ON"}.get(b[5], "Unknown"),
                 "asc_verified": bool(b[6]), "asc_error": int.from_bytes(b[7:9], "big", signed=True)}

@@ -94,6 +94,14 @@ config AIRSPOT_POWER_OFF_ENABLED
 	  Emergency wake: hold until the 15-second cue, release before 18 seconds,
 	  regardless of Qi detection. Holding beyond the window cancels.
 
+config AIRSPOT_CHARGING_DIAGNOSTICS
+	bool "Persist enclosed wireless charging test timeline"
+	default n
+	help
+	  Diagnostic build only. Keep 192 CRC-checked events in a separate NVS
+	  namespace, with millisecond uptime, charging edges, boot stages,
+	  battery context and BLE events. Adds storage activity during testing.
+
 endmenu
 
 config AIRSPOT_NATIVE_TEST_MODES
