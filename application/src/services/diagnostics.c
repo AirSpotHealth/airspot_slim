@@ -52,7 +52,7 @@ void diagnostics_fatal(uint32_t reason, uint32_t pc, uint32_t lr)
 static bool valid(const uint8_t *record)
 {
     return record[0] == DIAG_SCHEMA && record[1] >= DIAG_BOOT &&
-        record[1] <= DIAG_FATAL_LR && sys_get_be32(record + 8) != 0 &&
+        record[1] <= DIAG_CHARGE_STATUS && sys_get_be32(record + 8) != 0 &&
         crc32_ieee(record, 24) == sys_get_be32(record + 24);
 }
 static int load(const char *name, size_t len, settings_read_cb read_cb, void *arg)
@@ -86,7 +86,7 @@ SETTINGS_STATIC_HANDLER_DEFINE(diagnostics, DIAG_NAMESPACE, NULL, load, NULL, NU
 
 void diagnostics_record(enum diagnostic_event event, uint32_t detail)
 {
-    if (event < DIAG_BOOT || event > DIAG_FATAL_LR) return;
+    if (event < DIAG_BOOT || event > DIAG_CHARGE_STATUS) return;
     uint32_t now = k_uptime_get_32();
     struct event item = {event, detail, DIAG_SCHEMA == 2 ? now : now / 1000};
     /* Original faults remain once-per-boot; diagnostic timeline events repeat. */

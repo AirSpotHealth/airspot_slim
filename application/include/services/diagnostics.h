@@ -10,7 +10,8 @@ enum diagnostic_event {
     DIAG_RECOVERY_RESULT, DIAG_FACTORY_RESET_FAILED, DIAG_SENSOR_POWER,
     DIAG_QI_STATE, DIAG_QI_ACTIVITY, DIAG_BATTERY_CONTEXT, DIAG_BOOT_STAGE,
     DIAG_PREVIOUS_STAGE, DIAG_BLE_LINK, DIAG_RESET_RAW, DIAG_REBOOT_INTENT,
-    DIAG_TRACE_DROPPED, DIAG_FATAL, DIAG_FATAL_PC, DIAG_FATAL_LR
+    DIAG_TRACE_DROPPED, DIAG_FATAL, DIAG_FATAL_PC, DIAG_FATAL_LR,
+    DIAG_CHARGE_STATUS /* detail: npm_status byte | qi << 8 */
 };
 void diagnostics_init(uint32_t reset_cause);
 /* Trace calls are no-ops in production; safe to enqueue from ISR, no flash I/O. */

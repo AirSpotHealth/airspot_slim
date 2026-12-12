@@ -16,7 +16,7 @@ EVENTS = dict(enumerate(('boot', 'watchdog', 'startup_failed', 'trial', 'confirm
     'i2c_failed', 'sample_failed', 'co2_context', 'recovery_result',
     'factory_reset_failed', 'sensor_power', 'qi_state', 'qi_activity',
     'battery_context', 'boot_stage', 'previous_stage', 'ble_link', 'reset_raw',
-    'reboot_intent', 'trace_dropped', 'fatal', 'fatal_pc', 'fatal_lr'), 1))
+    'reboot_intent', 'trace_dropped', 'fatal', 'fatal_pc', 'fatal_lr', 'charge_status'), 1))
 STAGES = {0: 'application entry', 1: 'watchdog', 2: 'LED driver', 3: 'button',
     4: 'battery', 5: 'Qi input', 6: 'LED service', 7: 'settings', 8: 'power manager',
     9: 'Bluetooth', 10: 'protocol', 11: 'sensors', 12: 'history storage',
@@ -53,6 +53,10 @@ def describe(event, detail):
         return f'{detail} events lost to queue overflow; timeline incomplete'
     if event == 25:
         return f'Zephyr fatal reason {detail}'
+    if event == 28:
+        if not detail & 0x80:
+            return f'nPM status unavailable; Qi={bool(detail & 0x100)}'
+        return ('nPM FAULT; ' if detail & 2 else '') + ('battery charging' if detail & 1 else 'not charging') + f'; Qi={bool(detail & 0x100)}'
     return f'0x{detail:08x}'
 
 

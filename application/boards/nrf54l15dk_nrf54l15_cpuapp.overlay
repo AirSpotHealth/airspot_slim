@@ -195,6 +195,18 @@
 			gpios = <&gpio0 0 GPIO_ACTIVE_LOW>;
 			label = "QI_CHG_STATUS";
 		};
+
+		/* Rev3A sheet 5: nPM1100 CHG (pin 9, TP31) / ERR (pin 24, TP19),
+		 * open drain, 330k pull-ups R33/R8 to +3V0. */
+		npm_chg_status: npm_chg_status {
+			gpios = <&gpio1 8 GPIO_ACTIVE_LOW>;
+			label = "NPM_CHG";
+		};
+
+		npm_err_status: npm_err_status {
+			gpios = <&gpio0 1 GPIO_ACTIVE_LOW>;
+			label = "NPM_ERR";
+		};
 	};
 
 	zephyr,user {

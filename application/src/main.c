@@ -35,6 +35,7 @@
 #include <drivers/button_hold.h>
 #include <drivers/led_driver.h>
 #include <drivers/qi_charger.h>
+#include <drivers/npm_status.h>
 #include <drivers/spi_flash.h>
 
 /* Service includes */
@@ -910,6 +911,12 @@ int main(void) {
     LOG_ERR("Qi charger init failed: %d", ret);
   } else {
     LOG_INF("Qi charger driver initialized");
+  }
+
+  /* nPM1100 CHG/ERR: reporting only, never part of startup health. */
+  ret = npm_status_init();
+  if (ret) {
+    LOG_WRN("nPM status init failed: %d", ret);
   }
 
   /* Initialize LED indicator service */
